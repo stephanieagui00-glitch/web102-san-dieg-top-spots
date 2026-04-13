@@ -1,20 +1,53 @@
 const { test, expect } = require('@playwright/test');
 const http = require('http');
-const nodeStatic = require('node-static');
+const fs = require('fs');
+const path = require('path');
 
 const PORT = 8888;
 const url = `http://localhost:${PORT}/index.html`;
+const publicDir = process.cwd();
+
+const contentTypes = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon'
+};
 
 let server;
 
 test.setTimeout(5000);
 
 test.beforeAll(async () => {
-  const fileServer = new nodeStatic.Server('./', { cache: 0 });
   server = http.createServer((req, res) => {
-    req.addListener('end', () => {
-      fileServer.serve(req, res);
-    }).resume();
+    const requestUrl = new URL(req.url, `http://localhost:${PORT}`);
+    let pathname = requestUrl.pathname === '/' ? '/index.html' : requestUrl.pathname;
+    const safePath = path.normalize(path.join(publicDir, pathname));
+
+    if (!safePath.startsWith(publicDir)) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+
+    fs.stat(safePath, (err, stats) => {
+      if (err || !stats.isFile()) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+
+      const ext = path.extname(safePath).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': contentTypes[ext] || 'application/octet-stream'
+      });
+      fs.createReadStream(safePath).pipe(res);
+    });
   });
 
   await new Promise(resolve => server.listen(PORT, resolve));

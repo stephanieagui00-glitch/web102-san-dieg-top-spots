@@ -3,7 +3,8 @@
     "version": "1.0.0",
     "scripts": {
         "test": "npx playwright test",
-        "postinstall": "npx playwright install"
+        "postinstall": "npx playwright install chromium firefox",
+        "start": "npx node-static . -p 8888"
     },
     "devDependencies": {
         "@playwright/test": "^1.52.0",
